@@ -33,7 +33,7 @@
 ##### &#x1F94E; Location: Room 306, Lucas Hall, In-Class
 
 * Final Exam Coverage:
-	* ~10% MapReduce
-	* ~20% RDDs
-	* ~60% Spark DataFrames
-	* ~10% GraphFrames
+	* ~15% MapReduce
+	* ~25% RDDs
+	* ~57% Spark DataFrames
+	* ~3% GraphFrames
