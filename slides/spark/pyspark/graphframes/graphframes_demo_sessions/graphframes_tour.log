@@ -1,0 +1,234 @@
+$ $SPARK_HOME/bin/spark-submit --packages io.graphframes:graphframes-spark4_2.13:0.12.2 graphframes_tour.py
+Spark version: 4.3.0
+
+========================================================================
+1. The graph: vertices (id, name, age) and edges (src, dst, relationship)
+========================================================================
+GraphFrame(v:DataFrame[id: string, name: string, age: bigint], e:DataFrame[src: string, dst: string, relationship: string])
++---+-------+---+
+| id|   name|age|
++---+-------+---+
+|  a|  Alice| 34|
+|  b|    Bob| 36|
+|  c|Charlie| 30|
+|  d|  David| 29|
+|  e| Esther| 32|
+|  f|  Fanny| 36|
+|  g|  Gabby| 60|
++---+-------+---+
+
++---+---+------------+
+|src|dst|relationship|
++---+---+------------+
+|  a|  b|      friend|
+|  a|  e|      friend|
+|  b|  c|      follow|
+|  c|  b|      follow|
+|  d|  a|      friend|
+|  e|  d|      friend|
+|  e|  f|      follow|
+|  f|  c|      follow|
++---+---+------------+
+
+
+========================================================================
+2. degrees, inDegrees, outDegrees (properties, not methods)
+========================================================================
++---+------+
+| id|degree|
++---+------+
+|  a|     3|
+|  b|     3|
+|  c|     3|
+|  d|     2|
+|  e|     3|
+|  f|     2|
++---+------+
+
++---+--------+
+| id|inDegree|
++---+--------+
+|  a|       1|
+|  b|       2|
+|  c|       2|
+|  d|       1|
+|  e|       1|
+|  f|       1|
++---+--------+
+
++---+---------+
+| id|outDegree|
++---+---------+
+|  a|        2|
+|  b|        1|
+|  c|        1|
+|  d|        1|
+|  e|        2|
+|  f|        1|
++---+---------+
+
+
+========================================================================
+3. Graph queries are DataFrame queries
+========================================================================
+youngest age:
++------------+
+|youngest_age|
++------------+
+|          29|
++------------+
+
+number of 'follow' edges: 4
+
+who is followed by more than one person?
++---+-----+
+|dst|count|
++---+-----+
+|  c|    2|
++---+-----+
+
+
+========================================================================
+4. Motif: mutual pairs (a)-[e1]->(b); (b)-[e2]->(a)
+========================================================================
+rows from find(): 2 (each pair is found twice, once from each side)
+one row per pair (keep a.id < b.id):
++--------+--------+------------+
+|person_1|person_2|relationship|
++--------+--------+------------+
+|     Bob| Charlie|      follow|
++--------+--------+------------+
+
+
+========================================================================
+5. Motif with negation: one-way edges (a)-[e]->(b); !(b)-[]->(a)
+========================================================================
++------+-------+------------+
+|  from|     to|relationship|
++------+-------+------------+
+| Alice|    Bob|      friend|
+| Alice| Esther|      friend|
+| David|  Alice|      friend|
+|Esther|  David|      friend|
+|Esther|  Fanny|      follow|
+| Fanny|Charlie|      follow|
++------+-------+------------+
+
+
+========================================================================
+6. Triangles
+========================================================================
+triangleCount(): number of triangles through each vertex (edge direction ignored)
++---+-------+-----+
+| id|   name|count|
++---+-------+-----+
+|  a|  Alice|    1|
+|  b|    Bob|    0|
+|  c|Charlie|    0|
+|  d|  David|    1|
+|  e| Esther|    1|
+|  f|  Fanny|    0|
+|  g|  Gabby|    0|
++---+-------+-----+
+
+the same triangle as a directed motif a -> b -> c -> a:
+rows from find(): 3 (each triangle 3 times, once per starting vertex)
+one row per triangle (keep a.id < b.id and a.id < c.id):
++-----+------+-----+
+|    a|     b|    c|
++-----+------+-----+
+|Alice|Esther|David|
++-----+------+-----+
+
+
+========================================================================
+7. Breadth-first search: from Esther to anyone younger than 32
+========================================================================
+columns: ['from', 'e0', 'to']
++------+-----+
+|  from|   to|
++------+-----+
+|Esther|David|
++------+-----+
+
+
+========================================================================
+8. shortestPaths: number of hops from each vertex to landmarks a and d
+========================================================================
++---+-------+----------------+
+|id |name   |distances       |
++---+-------+----------------+
+|a  |Alice  |{a -> 0, d -> 2}|
+|b  |Bob    |{}              |
+|c  |Charlie|{}              |
+|d  |David  |{a -> 1, d -> 0}|
+|e  |Esther |{a -> 2, d -> 1}|
+|f  |Fanny  |{}              |
+|g  |Gabby  |{}              |
++---+-------+----------------+
+
+
+========================================================================
+9. Connected components (edge direction ignored) and strongly connected components
+========================================================================
+connectedComponents(): who can reach whom, edge direction ignored
++------------------+
+|members           |
++------------------+
+|[a, b, c, d, e, f]|
+|[g]               |
++------------------+
+
+stronglyConnectedComponents(): every member can reach every other along the arrows
++---------+
+|members  |
++---------+
+|[a, d, e]|
+|[b, c]   |
+|[f]      |
+|[g]      |
++---------+
+
+
+========================================================================
+10. Label propagation (communities), 5 iterations
+========================================================================
++------------+
+|members     |
++------------+
+|[a, d, e, f]|
+|[b]         |
+|[c]         |
+|[g]         |
++------------+
+
+
+========================================================================
+11. PageRank (resetProbability=0.15, tol=0.01)
+========================================================================
++---+-------+--------+
+| id|   name|pagerank|
++---+-------+--------+
+|  c|Charlie|  2.6878|
+|  b|    Bob|  2.6555|
+|  a|  Alice|  0.4491|
+|  e| Esther|  0.3709|
+|  d|  David|  0.3284|
+|  f|  Fanny|  0.3284|
+|  g|  Gabby|    0.18|
++---+-------+--------+
+
+edge weights = 1 / outDegree of the source vertex:
++---+---+------+
+|src|dst|weight|
++---+---+------+
+|  a|  b|   0.5|
+|  a|  e|   0.5|
+|  b|  c|   1.0|
+|  c|  b|   1.0|
+|  d|  a|   1.0|
+|  e|  d|   0.5|
+|  e|  f|   0.5|
+|  f|  c|   1.0|
++---+---+------+
+

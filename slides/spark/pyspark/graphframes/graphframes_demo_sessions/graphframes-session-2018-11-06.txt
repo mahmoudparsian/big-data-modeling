@@ -1,12 +1,23 @@
+# Historical session, Nov 6 2018: Spark 2.3.0, GraphFrames 0.6.0, Python 2.7.
+# Re-run on Spark 4.3.0 + GraphFrames 0.12.2 (2026-11-30): same numbers, but
+#   * start PySpark with --packages io.graphframes:graphframes-spark4_2.13:0.12.2
+#     (see create_a_graph_using_graphframes.txt); `sqlContext` no longer exists:
+#     use `spark.createDataFrame(...)`
+#   * triangleCount() now needs a storage level:
+#       from pyspark import StorageLevel
+#       g.triangleCount(StorageLevel.MEMORY_AND_DISK)
+#     and its result has extra columns: select("id", "name", "count")
+# Current, verified version of these steps: graphframes_tour.py (+ .log)
+
 GraphFrames: https://graphframes.github.io
 
 $ ./bin/pyspark --packages graphframes:graphframes:0.6.0-spark2.3-s_2.11
 Python 2.7.10 (default, Aug 17 2018, 17:41:52)
 [GCC 4.2.1 Compatible Apple LLVM 10.0.0 (clang-1000.0.42)] on darwin
 Type "help", "copyright", "credits" or "license" for more information.
-Ivy Default Cache set to: /Users/mparsian/.ivy2/cache
-The jars for the packages stored in: /Users/mparsian/.ivy2/jars
-:: loading settings :: url = jar:file:/Users/mparsian/spark-2.3.0/jars/ivy-2.4.0.jar!/org/apache/ivy/core/settings/ivysettings.xml
+Ivy Default Cache set to: /Users/YOUR_USERNAME/.ivy2/cache
+The jars for the packages stored in: /Users/YOUR_USERNAME/.ivy2/jars
+:: loading settings :: url = jar:file:/Users/YOUR_USERNAME/spark-2.3.0/jars/ivy-2.4.0.jar!/org/apache/ivy/core/settings/ivysettings.xml
 graphframes#graphframes added as a dependency
 :: resolving dependencies :: org.apache.spark#spark-submit-parent;1.0
 	confs: [default]

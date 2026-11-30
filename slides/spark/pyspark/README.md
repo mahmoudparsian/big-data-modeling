@@ -46,7 +46,7 @@ and notes for learning PySpark.
   [`distinct_visitor_per_day/`](dataframes_examples/distinct_visitor_per_day) (exact distinct visitors per day, with a companion RDD solution above)
 
 ## 5. Other Topics
-* [`graphframes/`](graphframes) — GraphFrames intro and demos
+* [`graphframes/`](graphframes) — GraphFrames: graph basics, intro decks, a verified Spark 4 tour (`graphframes_tour.py`), and demo sessions
 * [`pyspark_and_LLM/`](pyspark_and_LLM) — PySpark & LLM integration
 * [`spark-submit-example/`](spark-submit-example) — running jobs with `spark-submit`
 

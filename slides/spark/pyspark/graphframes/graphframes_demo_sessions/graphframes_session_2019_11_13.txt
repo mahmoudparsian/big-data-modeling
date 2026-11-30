@@ -1,3 +1,12 @@
+# Historical session, Nov 13 2019: Spark 2.4.4, GraphFrames 0.7.0, Python 3.7.
+# Re-run on Spark 4.3.0 + GraphFrames 0.12.2 (2026-11-30): same numbers
+# (degrees, components, PageRank), but note:
+#   * mutualFriends below also lists a person as their OWN mutual friend
+#     (a == c in 10 of the 18 rows); add .filter("a.id != c.id") -> 8 rows
+#   * start PySpark with --packages io.graphframes:graphframes-spark4_2.13:0.12.2
+#     (see create_a_graph_using_graphframes.txt)
+# Current, verified version of these steps: graphframes_tour.py (+ .log)
+
 GraphFrames Demo Session
 
 vertices = spark.createDataFrame([('1', 'Carter', 'Derrick', 50), 
@@ -23,6 +32,7 @@ edges = spark.createDataFrame([('1', '2', 'friend'),
                               ('99', '98', 'friend')],
                               ['src', 'dst', 'type'])
                               
+from graphframes import GraphFrame
 g = GraphFrame(vertices, edges)
 
 ## Take a look at the DataFrames
@@ -62,8 +72,8 @@ motif (in quotation marks) is expressed as the first parameter
 of the function.
 
 The following example will search for pairs of vertices a,b 
-connected by edge e and pairs of vertices b,c connected by 
-edge e2. It will return a DataFrame of all such structures 
+connected by edge e (from a to b) and by edge e2 (from b back 
+to a), i.e. mutual pairs. It will return a DataFrame of all such structures 
 in the graph, with columns for each of the named elements 
 (vertices or edges) in the motif.
 
@@ -71,15 +81,17 @@ g.find("(a)-[e]->(b); (b)-[e2]->(a)").show()
 
 If edges and/or vertices are anonymous, they won’t be displayed 
 in the resulting DataFrame. Motifs can be joined by a semicolon 
-and can be negated with a exclamation mark. More details about 
+and can be negated with an exclamation mark. More details about 
 the Domain Specific Language can be found in the documentation.
 As an example we can try to find the mutual friends for any pair 
 of users a and c. In order to be a mutual friend b, b must be a 
 friend with both a and c (and not just followed by c, for example).
 
-mutualFriends = 
-g.find("(a)-[]->(b); (b)-[]->(c); (c)-[]->(b); (b)-[]->(a)")\
-.dropDuplicates()
+mutualFriends = g.find("(a)-[]->(b); (b)-[]->(c); (c)-[]->(b); (b)-[]->(a)") \
+                .dropDuplicates()
+
+# without this filter, a person is also their own mutual friend (a == c)
+mutualFriends = mutualFriends.filter("a.id != c.id")
 
 ---
 
@@ -103,9 +115,9 @@ $ ./bin/pyspark --packages graphframes:graphframes:0.7.0-spark2.4-s_2.11
 Python 3.7.2 (v3.7.2:9a3ffc0492, Dec 24 2018, 02:44:43)
 [Clang 6.0 (clang-600.0.57)] on darwin
 Type "help", "copyright", "credits" or "license" for more information.
-Ivy Default Cache set to: /Users/mparsian/.ivy2/cache
-The jars for the packages stored in: /Users/mparsian/.ivy2/jars
-:: loading settings :: url = jar:file:/Users/mparsian/spark-2.4.4/jars/ivy-2.4.0.jar!/org/apache/ivy/core/settings/ivysettings.xml
+Ivy Default Cache set to: /Users/YOUR_USERNAME/.ivy2/cache
+The jars for the packages stored in: /Users/YOUR_USERNAME/.ivy2/jars
+:: loading settings :: url = jar:file:/Users/YOUR_USERNAME/spark-2.4.4/jars/ivy-2.4.0.jar!/org/apache/ivy/core/settings/ivysettings.xml
 graphframes#graphframes added as a dependency
 :: resolving dependencies :: org.apache.spark#spark-submit-parent-fdccb0a1-c26b-44ea-b433-6cbf6e24f919;1.0
 	confs: [default]
@@ -113,7 +125,7 @@ graphframes#graphframes added as a dependency
 	found org.slf4j#slf4j-api;1.7.16 in local-m2-cache
 downloading https://dl.bintray.com/spark-packages/maven/graphframes/graphframes/0.7.0-spark2.4-s_2.11/graphframes-0.7.0-spark2.4-s_2.11.jar ...
 	[SUCCESSFUL ] graphframes#graphframes;0.7.0-spark2.4-s_2.11!graphframes.jar (308ms)
-downloading file:/Users/mparsian/.m2/repository/org/slf4j/slf4j-api/1.7.16/slf4j-api-1.7.16.jar ...
+downloading file:/Users/YOUR_USERNAME/.m2/repository/org/slf4j/slf4j-api/1.7.16/slf4j-api-1.7.16.jar ...
 	[SUCCESSFUL ] org.slf4j#slf4j-api;1.7.16!slf4j-api.jar (2ms)
 :: resolution report :: resolve 2183ms :: artifacts dl 316ms
 	:: modules in use:
@@ -128,8 +140,6 @@ downloading file:/Users/mparsian/.m2/repository/org/slf4j/slf4j-api/1.7.16/slf4j
 :: retrieving :: org.apache.spark#spark-submit-parent-fdccb0a1-c26b-44ea-b433-6cbf6e24f919
 	confs: [default]
 	2 artifacts copied, 0 already retrieved (411kB/7ms)
-19/11/13 15:20:17 WARN Utils: Your hostname, Mahmouds-MacBook.local resolves to a loopback address: 127.0.0.1; using 172.31.38.57 instead (on interface en0)
-19/11/13 15:20:17 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
 19/11/13 15:20:18 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
 Using Spark's default log4j profile: org/apache/spark/log4j-defaults.properties
 Setting default log level to "WARN".

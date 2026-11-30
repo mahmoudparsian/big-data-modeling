@@ -1,9 +1,10 @@
 # Introduction to GraphFrames
 
-Slides and third-party reference PDFs introducing graphs and
-GraphFrames in Spark: Mahmoud Parsian's own numbered intro decks
-(`01`–`02`), plus a large collection of external slide decks and
-articles kept for further reading.
+Slides and third-party reference PDFs introducing GraphFrames in Spark:
+Mahmoud Parsian's own numbered decks (`01`–`02`), plus a collection of
+external slide decks and articles kept for further reading. (Graph basics
+are in [`../introduction_to_graphs/`](../introduction_to_graphs/); runnable
+code is in [`../graphframes_demo_sessions/`](../graphframes_demo_sessions/).)
 
 ---
 
@@ -11,7 +12,7 @@ articles kept for further reading.
 
 | Name | Description |
 |---|---|
-| [`01_introduction_to_GraphFrames.pptx`](01_introduction_to_GraphFrames.pptx) | Introduction to GraphFrames |
+| [`01_introduction_to_GraphFrames.pptx`](01_introduction_to_GraphFrames.pptx) | Introduction to GraphFrames: vertex and edge DataFrames, building a `GraphFrame`, queries, PageRank, motif finding |
 | [`02_GraphFrames_API_and_Tutorials_and_Videos.pptx`](02_GraphFrames_API_and_Tutorials_and_Videos.pptx) | GraphFrames: API, documentation, tutorials, and videos — a pointers/further-reading deck |
 
 
@@ -36,10 +37,9 @@ strictly as reference/teaching material.
 
 ---
 
-## GraphFrames examples
+## GraphFrames documentation and examples
 
-[1. Graph Analysis by GraphFrames](https://docs.databricks.com/spark/latest/graph-analysis/graphframes/user-guide-python.html)
-
-[2. GraphFrames User Guide](https://docs.databricks.com/_static/notebooks/graphframes-user-guide-py.html)
-
-[3. GraphFrames User Guide, GitHub](https://graphframes.github.io/graphframes/docs/_site/user-guide.html)
+1. [GraphFrames User Guide](https://graphframes.io/04-user-guide/01-creating-graphframes.html): creating graphs, basic operations, motif finding, traversals, clustering
+2. [GraphFrames Python API](https://graphframes.io/api/python/)
+3. [GraphFrames User Guide (Python), Databricks notebook](https://docs.databricks.com/_static/notebooks/graphframes-user-guide-py.html)
+4. [GraphFrames on Databricks](https://docs.databricks.com/aws/en/integrations/graphframes/)
