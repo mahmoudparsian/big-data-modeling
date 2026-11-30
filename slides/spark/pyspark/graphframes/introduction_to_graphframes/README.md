@@ -12,6 +12,8 @@ articles kept for further reading.
 | [`01_introduction_to_GraphFrames.pptx`](01_introduction_to_GraphFrames.pptx) | Introduction to GraphFrames |
 | [`02_GraphFrames_API_and_Tutorials_and_Videos.pptx`](02_GraphFrames_API_and_Tutorials_and_Videos.pptx) | GraphFrames: API, documentation, tutorials, and videos — a pointers/further-reading deck |
 
+
+
 ## Third-party reference material
 
 None of the files below were authored by Mahmoud Parsian — kept
@@ -22,7 +24,7 @@ strictly as reference/teaching material.
 | [`large_scale_data_science_in_spark.pdf`](large_scale_data_science_in_spark.pdf) | pdf, 21 slides | "Large-Scale Data Science in Apache Spark 2.0" — Matei Zaharia |
 | [`graphframes_dataframe_based_graphs_for_spark.pdf`](graphframes_dataframe_based_graphs_for_spark.pdf) | pdf, 49 slides | "GraphFrames: DataFrame-based graphs for Apache Spark" — Joseph K. Bradley, 2016 |
 | [`GraphFrames_Analytics_with_Spark.pdf`](GraphFrames_Analytics_with_Spark.pdf) | pdf, 59 slides | "Web-Scale Graph Analytics with Apache Spark" — Joseph K. Bradley, Bay Area Apache Spark Meetup, Sept 2017 |
-| [`GraphFrames.pptx`](GraphFrames.pptx) | pptx | Short GraphFrames overview deck, pointing to the official GraphFrames docs and motif-finding user guide |
+| [`introduction_to_GraphFrames_by_Databricks.pptx`](introduction_to_GraphFrames_by_Databricks.pptx) | pptx | Short GraphFrames overview deck, pointing to the official GraphFrames docs and motif-finding user guide |
 | [`intro-to-graph-analytics-with-graphframes.pdf`](intro-to-graph-analytics-with-graphframes.pdf) | pdf (blog capture) | "Introduction to Graph Analytics with GraphFrames" — blog post, April 2017 |
 | [`graphframe-with-examples-analyzing-the-wikipedia-link-graph.pdf`](graphframe-with-examples-analyzing-the-wikipedia-link-graph.pdf) | pdf (blog capture) | "GraphFrame with Examples: Analyzing the Wikipedia Link Graph" — worked example on a real-world graph dataset |
 | [`analyzing_flight_delays_with_spark_dataframes_graphframes.pdf`](analyzing_flight_delays_with_spark_dataframes_graphframes.pdf) | pdf, 94 slides | "Analyzing Flight Delays with Apache Spark, GraphFrames, and MapR-DB" |
