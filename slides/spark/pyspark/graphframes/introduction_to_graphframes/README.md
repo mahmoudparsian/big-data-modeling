@@ -33,7 +33,7 @@ strictly as reference/teaching material.
 | [`graphframe-with-examples-analyzing-the-wikipedia-link-graph.pdf`](graphframe-with-examples-analyzing-the-wikipedia-link-graph.pdf) | pdf (blog capture) | "GraphFrame with Examples: Analyzing the Wikipedia Link Graph" — worked example on a real-world graph dataset |
 | [`analyzing_flight_delays_with_spark_dataframes_graphframes.pdf`](analyzing_flight_delays_with_spark_dataframes_graphframes.pdf) | pdf, 94 slides | "Analyzing Flight Delays with Apache Spark, GraphFrames, and MapR-DB" |
 | [`graphframes-in-jupyter-a-practical-guide.pdf`](graphframes-in-jupyter-a-practical-guide.pdf) | pdf (blog capture) | "GraphFrames in Jupyter: A Practical Guide" — Towards Data Science article (see [`graphframes-in-jupyter-a-practical-guide.pdf.url`](graphframes-in-jupyter-a-practical-guide.pdf.url) for the source link) |
-| [`GraphMining_Pygotham2018.pptx`](GraphMining_Pygotham2018.pptx) | pptx | "Large-scale Graph Mining with Spark: What I Learned from Mapping >15 Million Sites" — Win Suen, PyGotham 2018 |
+| [`large_scale_graph_mining_with_spark.pptx`](large_scale_graph_mining_with_spark.pptx) | pptx | "Large-scale Graph Mining with Spark: What I Learned from Mapping >15 Million Sites" — Win Suen, PyGotham 2018 |
 
 ---
 
