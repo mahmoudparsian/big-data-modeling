@@ -72,29 +72,33 @@ DataFrame-native graph library.
 ### Quick Example (PySpark)
 
 ```python
+# Create a Vertex DataFrame with unique ID column "id"
+v = spark.createDataFrame([
+    ("a", "Alice", 34),
+    ("b", "Bob", 36),
+    ("c", "Charlie", 30),
+], ["id", "name", "age"])
+
+# Create an Edge DataFrame with "src" and "dst" columns
+e = spark.createDataFrame([
+    ("a", "b", "friend"),
+    ("b", "c", "follow"),
+    ("c", "b", "follow"),
+], ["src", "dst", "relationship"])
+
+# Create a GraphFrame
 from graphframes import GraphFrame
+g = GraphFrame(v, e)
 
-vertices = spark.createDataFrame(
-    [("a", "Alice", 34), 
-     ("b", "Bob", 36), 
-     ("c", "Charlie", 30)],
-    ["id", "name", "age"],
-)
-
-edges = spark.createDataFrame(
-    [("a", "b", "friend"), 
-     ("b", "c", "follow")],
-    ["src", "dst", "relationship"],
-)
-
-# Build a graph from two DataFrames
-g = GraphFrame(vertices, edges)
-
-# Find in-degrees
+# Query: Get in-degree of each vertex.
 g.inDegrees.show()
 
-# Find page-rank for all nodes in 10 iterations
-g.pageRank(resetProbability=0.15, maxIter=10).vertices.show()
+# Query: Count the number of "follow" connections in the graph.
+g.edges.filter("relationship = 'follow'").count()
+
+# Run PageRank algorithm, and show results.
+results = g.pageRank(resetProbability=0.01, maxIter=20)
+results.vertices.select("id", "pagerank").show()
 ```
 
 ## Resources & Setup
