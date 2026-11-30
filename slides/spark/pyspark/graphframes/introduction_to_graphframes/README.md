@@ -1,9 +1,11 @@
-# intro_to_graphframes
+# Introduction to GraphFrames
 
 Slides and third-party reference PDFs introducing graphs and
 GraphFrames in Spark: Mahmoud Parsian's own numbered intro decks
 (`01`–`02`), plus a large collection of external slide decks and
 articles kept for further reading.
+
+---
 
 ## Mahmoud Parsian's own decks
 
@@ -13,6 +15,7 @@ articles kept for further reading.
 | [`02_GraphFrames_API_and_Tutorials_and_Videos.pptx`](02_GraphFrames_API_and_Tutorials_and_Videos.pptx) | GraphFrames: API, documentation, tutorials, and videos — a pointers/further-reading deck |
 
 
+---
 
 ## Third-party reference material
 
@@ -30,4 +33,13 @@ strictly as reference/teaching material.
 | [`analyzing_flight_delays_with_spark_dataframes_graphframes.pdf`](analyzing_flight_delays_with_spark_dataframes_graphframes.pdf) | pdf, 94 slides | "Analyzing Flight Delays with Apache Spark, GraphFrames, and MapR-DB" |
 | [`graphframes-in-jupyter-a-practical-guide.pdf`](graphframes-in-jupyter-a-practical-guide.pdf) | pdf (blog capture) | "GraphFrames in Jupyter: A Practical Guide" — Towards Data Science article (see [`graphframes-in-jupyter-a-practical-guide.pdf.url`](graphframes-in-jupyter-a-practical-guide.pdf.url) for the source link) |
 | [`GraphMining_Pygotham2018.pptx`](GraphMining_Pygotham2018.pptx) | pptx | "Large-scale Graph Mining with Spark: What I Learned from Mapping >15 Million Sites" — Win Suen, PyGotham 2018 |
-| [`GRAPHFRAMES_Examples.urls.txt`](GRAPHFRAMES_Examples.urls.txt) | txt | Links to the official Databricks/GraphFrames user-guide pages (Python) |
+
+---
+
+## GraphFrames examples
+
+[1. Graph Analysis by GraphFrames](https://docs.databricks.com/spark/latest/graph-analysis/graphframes/user-guide-python.html)
+
+[2. GraphFrames User Guide](https://docs.databricks.com/_static/notebooks/graphframes-user-guide-py.html)
+
+[3. GraphFrames User Guide, GitHub](https://graphframes.github.io/graphframes/docs/_site/user-guide.html)
