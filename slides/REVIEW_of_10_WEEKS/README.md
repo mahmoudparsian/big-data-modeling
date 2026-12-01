@@ -1,6 +1,11 @@
-# Contents of this folder
+# Review of the 10 Weeks
 
-* [big_data_capstone_review_90min.py](./big_data_capstone_review_90min.py)
+Marimo notebooks for the end-of-term review lecture (90 minutes each).
 
-* [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/mahmoudparsian/big-data-modeling/blob/master/slides/REVIEW_of_10_WEEKS/big_data_capstone_review_90min.py)
+| File | Description | Open online |
+| :--- | :--- | :--- |
+| [final_review_90min.py](./final_review_90min.py) | **Final review: RDDs, DataFrames and GraphFrames.** One story (a city transit system) through the Spark part of the course, with 16 questions; each question has an explanation, a hint, and a folded "Show the answer" box with the solution and why it works. Covers RDD transformations and actions, reducers by key, joins, narrow vs. wide; DataFrames, ANSI casts, aggregations, join types, window functions, Spark SQL, Catalyst plans; GraphFrames degrees, motifs, BFS, shortest paths, connected components, PageRank. No MapReduce. | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/mahmoudparsian/big-data-modeling/blob/master/slides/REVIEW_of_10_WEEKS/final_review_90min.py) |
+| [big_data_capstone_review_90min.py](./big_data_capstone_review_90min.py) | Capstone review: from the MapReduce paradigm to PySpark RDDs and DataFrames (architecture, Catalyst, tuning, an interactive explorer). | [![Open in molab](https://marimo.io/molab-shield.svg)](https://molab.marimo.io/github/mahmoudparsian/big-data-modeling/blob/master/slides/REVIEW_of_10_WEEKS/big_data_capstone_review_90min.py) |
 
+**Run locally:** `marimo edit final_review_90min.py` (needs `pyspark`, `graphframes-py==0.12.2`, `pandas`, `marimo`;
+Spark downloads the GraphFrames Java library the first time). Checked with Spark 4.3.0 and GraphFrames 0.12.2.
