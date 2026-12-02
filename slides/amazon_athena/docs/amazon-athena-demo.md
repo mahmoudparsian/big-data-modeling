@@ -11,7 +11,7 @@ Record format:
 		<customer_id><,><year><,><transaction_id><,><price>
 
 
-Each record has fours fields:
+Each record has four fields:
 
 * `<customer_id>`
 * `<year>`
@@ -97,7 +97,7 @@ spark.stop()
 ~~~
 
 The PySpark will create the following output 
-directores and files:
+directories and files:
 
 	s3://mybucket/output/customers/customer_id=c1/date=2017/<file1>.parquet
 	s3://mybucket/output/customers/customer_id=c1/date=2018/<file2>.parquet
@@ -131,7 +131,7 @@ For details on creating a database and schema, see
 [How to create a database in Amazon Athena](https://docs.aws.amazon.com/athena/latest/ug/getting-started.html#step-1-create-a-database)
 
 
-## 5. Create scahema and point to the output created by 
+## 5. Create schema and point to the output created by 
 PySpark program (in Athena Web Console)
 
 ~~~sql
