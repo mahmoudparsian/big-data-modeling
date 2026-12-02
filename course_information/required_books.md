@@ -37,7 +37,7 @@
 
 [2. Source code @github.com -- PySpark Algorithms by Mahmoud Parsian](https://github.com/mahmoudparsian/pyspark-algorithms)
 
-[3. Mining of Massive Datasets by Jure Leskovec, Anand Rajaraman, Jeffrey D. Ullman](http://infolab.stanford.edu/~ullman/mmds/book0n.pdf)
+[3. Mining of Massive Datasets by Jure Leskovec, Anand Rajaraman, Jeffrey D. Ullman](http://mmds.org/#ver21)
 
 [4. Designing Good Mapreduce Algorithms by Ullman](../slides/mapreduce/mapreduce_documents/Designing-Good-MapReduce-Algorithms-Ullman-2012.pdf)
 

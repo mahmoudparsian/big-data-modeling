@@ -54,7 +54,7 @@ At the completion of this course, students will be able to understand:
 
 * [2. Data-Intensive Text Processing with MapReduce by Jimmy Lin and Chris Dyer](../../slides/mapreduce/mapreduce_by_Jimmy_Lin/MapReduce-algorithms-by-Jimmy-Lin.pdf)
 
-* [3. Mining of Massive Datasets by Jure Leskovec, Anand Rajaraman, Jeffrey D. Ullman](http://infolab.stanford.edu/~ullman/mmds/book.pdf)
+* [3. Mining of Massive Datasets by Jure Leskovec, Anand Rajaraman, Jeffrey D. Ullman](http://mmds.org/#ver21)
 
 
 ## Required Software
