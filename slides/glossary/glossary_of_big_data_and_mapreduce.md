@@ -372,7 +372,7 @@ and creator of the term: ***algorithm***.
 * For example, given a set of words, sort them 
   in ascending order
 * For example, given a set of text documents, 
-  find frequecy of every unique word
+  find frequency of every unique word
 * For example, given a set of numbers, 
   find (minimum, maximum) of given numbers
 
@@ -707,8 +707,7 @@ solutions to smaller instances of the same problem.
 Recursion solves such recursive problems by using 
 functions that call themselves from within their own code. 
 
-A [recursive algorithm]
-(https://www.cs.odu.edu/~toida/nerzic/content/recursive_alg/rec_alg.html) 
+A [recursive algorithm](https://www.cs.odu.edu/~toida/nerzic/content/recursive_alg/rec_alg.html) 
 is an algorithm which calls itself with "smaller (or simpler)" 
 input values, and which obtains the result for the current 
 input by applying simple operations to the returned value 
@@ -1014,7 +1013,7 @@ purpose of reporting and/or analysis.
   
 * For example, read users data from a data 
   source, read movies from another data source, 
-  read ratings from a data source, and fianlly 
+  read ratings from a data source, and finally 
   find median rating for movies rated last year
   
 ![](./images/data-aggregation-02.png)
@@ -1156,9 +1155,9 @@ $SPARK_HOME/bin/pyspark
   interesting patterns in data
 * For example, given a graph, find (identify) 
   all of the triangles
-* For example, given a DNA data, find genes, 
-  which are assocaited with each other
-* For example, given a DNA data, find 
+* For example, given DNA data, find genes, 
+  which are associated with each other
+* For example, given DNA data, find 
   rare variants
 
 
@@ -1271,7 +1270,7 @@ The data analysis process consists of 5 key stages.
   that can help you answer the questions you first thought 
   of in the identify stage. 
   
-* **Interprete**: Last but not least you have one of 
+* **Interpret**: Last but not least you have one of 
   the most important steps: it is time to interpret 
   your results. This stage is where the researcher 
   comes up with courses of action based on the findings. 
@@ -1672,7 +1671,7 @@ In a practical sense, Big Data Modeling involves:
 * **Queries**: understand queries and algorithms, 
   which needs to be implemented using big data
   
-* **Formalizing Queries**: understaning queries for big data 
+* **Formalizing Queries**: understanding queries for big data 
   (how big data will be accessed, what are the parameters to 
   these queries): this is a very important step to understand 
   queries before designing proper data model
@@ -2122,7 +2121,7 @@ item stored first will be accessed first.
 search engine software library written in Java. It 
 provides robust search and indexing features.
 
-![](./images/lucence-flow-1.png)
+![](./images/lucene-flow-1.png)
 
 Apache Lucene is a high-performance, full-featured 
 search engine library written entirely in Java. It 
@@ -5108,8 +5107,8 @@ Two types of Spark RDD operations are:
   * reducers without key: `reduce()`
   
 * **Action**: when we want to work with the 
-  actual dataset, at that point Action is 
-  performed. For RDD, anction is defined as 
+  actual dataset, at that point an Action is 
+  performed. For RDDs, Actions are defined as 
   the Spark operations that return raw values. 
   In other words, any of the RDD functions that 
   return other than the `RDD[T]` is considered 
@@ -6819,7 +6818,7 @@ be identified through the data
 
 
 ## ETL - Extract, Transform and Load 
-ETL (Extract, Transform and Load) is thhe process 
+ETL (Extract, Transform and Load) is the process 
 of extracting raw data, transforming by cleaning
 and enriching the data to make it fit operational 
 needs and loading into the appropriate repository 
@@ -8664,7 +8663,7 @@ files, Parquet, CSV files, ...) and represent it
 as an RDD or a DataFrame.   Once you create an 
 RDD/DataFrame,  then you may apply  a  set  of  
 transformations on  RDD/DataFrame to  generate 
-your desired final RDD/DataFrame, and eventuallly 
+your desired final RDD/DataFrame, and eventually 
 you may save it or persist it in an external data 
 source.
 

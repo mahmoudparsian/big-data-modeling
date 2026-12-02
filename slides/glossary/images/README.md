@@ -70,7 +70,7 @@ Diagrams and screenshots referenced by `../glossary_of_big_data_and_mapreduce.md
 | [`hr-workflow.png`](hr-workflow.png) | png (50.1KB) |  |
 | [`large-image.jpg`](large-image.jpg) | jpg (76.3KB) |  |
 | [`linear_regression.svg.png`](linear_regression.svg.png) | png (93.5KB) |  |
-| [`lucence-flow-1.png`](lucence-flow-1.png) | png (51.5KB) |  |
+| [`lucene-flow-1.png`](lucene-flow-1.png) | png (51.5KB) |  |
 | [`map-reduce-combine.png`](map-reduce-combine.png) | png (12.8KB) |  |
 | [`mapreduce-2-jobs.png`](mapreduce-2-jobs.png) | png (292.9KB) |  |
 | [`mapreduce-architecture.jpeg`](mapreduce-architecture.jpeg) | jpeg (81.7KB) |  |

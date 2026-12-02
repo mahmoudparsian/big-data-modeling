@@ -22,7 +22,7 @@
 At the completion of this course, students will be able to understand:
 
 * **Elements of Big Data**: 
-	* Cluster Comouting
+	* Cluster Computing
 	* Persistence, Queries, Analytics
 	* Data Replication
 	* Distributed File System and Fault Tolerance
