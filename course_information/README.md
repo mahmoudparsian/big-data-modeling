@@ -19,6 +19,7 @@
 | [`class_meeting_dates_and_hours.md`](class_meeting_dates_and_hours.md) | md | Classroom/office location, class start/end dates, final exam week, and weekly meeting days/times |
 | [`course_description.md`](course_description.md) | md | Course description and the concept areas covered (Big Data, distributed computing/file systems, MapReduce, Spark/PySpark, Amazon Athena) |
 | [`exam_dates.md`](exam_dates.md) | md | Exam requirements (closed book, LockDown Browser) and date/time/location for Exam-1, Exam-2, and the Final Exam |
+| [`exam_device_policy.md`](exam_device_policy.md) | md | Phones and devices during exams: put away and not visible; phone only for login in the first 2 minutes |
 | [`grading_and_class_conduct.md`](grading_and_class_conduct.md) | md | Grade distribution (assignments/exams/bonus), letter-grade scale, and course policies (exams, labs, attendance, authorship) |
 | [`instructor.md`](instructor.md) | md | Instructor bio (Mahmoud Parsian) — background, teaching philosophy, publications, and professional sites, with links to his SCU faculty page, LinkedIn, and email |
 | [`mapreduce_tutorials.md`](mapreduce_tutorials.md) | md | Linked MapReduce tutorials/papers (Parsian, Lin, Google's MapReduce paper) plus MapReduce data-flow diagrams |
