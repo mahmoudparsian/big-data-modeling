@@ -66,6 +66,7 @@ def _():
 
     # Raw distributed input partitions 
     # (simulating 3 HDFS blocks / data splits)
+    # input record: <date><,><region><,><category><,><amount>
     raw_splits = [
         [
             "2026-11-01,US,Electronics,1200.00",
@@ -84,12 +85,14 @@ def _():
         ],
     ]
 
-    # 1. MAPPER: Parse CSV line -> emit ((Region, Category), Revenue)
+    # 1. MAPPER: Parse CSV line -> 
+    #    emit ((Region, Category), Revenue)
     def mr_mapper(line: str):
         date_str, region, category, amount_str = line.strip().split(",")
         yield ((region, category), float(amount_str))
 
-    # 2. COMBINER: Local pre-aggregation per split (associative + commutative sum)
+    # 2. COMBINER: Local pre-aggregation per split 
+    #    (associative + commutative sum)
     def mr_combiner(mapped_pairs):
         local_acc = defaultdict(float)
         for key, val in mapped_pairs:
@@ -143,7 +146,10 @@ def _(mo):
     ## Module 2 (00:15 – 00:25): Spark Architecture & Session Initialization
 
     ### Cluster Execution Hierarchy
-    - **Driver Program:** Runs `main()`, creates `SparkSession` / `SparkContext`, builds the logical & physical **DAG**, schedules tasks, and collects results.
+    - **Driver Program:** Runs `main()`, creates
+        - `SparkSession` (for DataFrames) /
+        - `SparkContext` (for RDDs),
+    - builds the logical & physical **DAG**, schedules tasks, and collects results.
     - **Cluster Manager:** Allocates resources across applications (Standalone, YARN, Kubernetes).
     - **Executors:** JVM worker processes that execute tasks on partitions in parallel and hold cached data in memory/disk.
 
@@ -164,7 +170,7 @@ def _():
     from pyspark.sql.window import Window
 
     spark = (
-        SparkSession.builder.appName("BigData_Capstone_Lecture_90Min")
+    SparkSession.builder.appName("BigData_Capstone_Lecture_90Min")
         .master("local[*]")
         .config("spark.sql.shuffle.partitions", "4")
         .config("spark.ui.showConsoleProgress", "false")
@@ -187,7 +193,7 @@ def _(mo):
     ## Module 3 (00:25 – 00:50): PySpark RDDs
     ## (Resilient Distributed Datasets)
 
-    An **RDD** is Spark's fundamental low-level abstraction:
+    An **RDD** is Spark's fundamental low-level data abstraction:
 
     * an **immutable**,
     * **partitioned collection of records**
@@ -195,9 +201,13 @@ def _(mo):
 
 
     ### 3.1 Creating RDDs
-    1. **Parallelizing an in-memory Python collection:** `sc.parallelize(data, numSlices=4)`
-    2. **Reading from external storage:** `sc.textFile("path/to/logs/*.csv")`
-    3. **Transforming an existing RDD:** `rdd.map(...)`, `rdd.filter(...)`
+    1. **Parallelizing an in-memory Python collection:** <br>
+       `sc.parallelize(data, numSlices=4)`
+    2. **Reading from external storage:** <br>
+       `sc.textFile("path/to/logs/*.csv")`
+    3. **Transforming an existing RDD:** <br>
+        - `rdd.map(...)`,
+        - `rdd.filter(...)`
 
     ### 3.2 Narrow vs. Wide Transformations (Crucial Exam Concept!)
     - **Narrow Transformations (`map`, `flatMap`, `filter`, `union`):** Each partition of the parent RDD is used by **at most one partition** of the child RDD. **No network shuffle** occurs; Spark pipelines them into a single stage.
@@ -208,7 +218,8 @@ def _(mo):
 
 @app.cell
 def _(sc):
-    # Sample distributed event logs: (event_id, user_id, region, category, price, qty, tags)
+    # Sample distributed event logs: 
+    # (event_id, user_id, region, category, price, qty, tags)
     raw_events = [
         "E001|U101|US|Electronics|599.99|1|laptop,work,sale",
         "E002|U102|EU|Books|24.50|2|scifi,bestseller",
@@ -266,6 +277,8 @@ def _(lines_rdd):
             "revenue": round(float(price) * int(qty), 2),
             "tags": tags.split(","),
         }
+        # optionally, you can return a tuple (which can be very efficient)
+        # return (eid, uid, region, cat, price, qty, tags)
 
     events_rdd = valid_lines_rdd.map(parse_event)
 
@@ -370,7 +383,8 @@ def _(mo):
 
 @app.cell
 def _(events_rdd, sc):
-    # Dimension lookup Pair RDD: (user_id, (user_name, loyalty_tier))
+    # Dimension lookup Pair RDD:
+    # (user_id, (user_name, loyalty_tier))
     user_profiles_rdd = sc.parallelize([
         ("U101", ("Alice Chen", "Gold")),
         ("U102", ("Marcus Vance", "Silver")),
@@ -389,7 +403,8 @@ def _(events_rdd, sc):
     # Left Outer Join: Retain all active spenders even if missing from profile table
     enriched_users_rdd = user_spend_rdd.leftOuterJoin(user_profiles_rdd)
 
-    # Action: takeOrdered to retrieve top 3 spenders without sorting entire cluster onto driver
+    # Action: takeOrdered to retrieve top 3 spenders 
+    # without sorting entire cluster onto driver
     top_3_spenders = enriched_users_rdd.takeOrdered(3, key=lambda kv: -kv[1][0])
 
     print("=== Enriched User Spend (leftOuterJoin) ===")
@@ -409,7 +424,8 @@ def _(mo):
     ---
     ## Module 4 (00:50 – 01:15): PySpark DataFrames & Spark SQL
 
-    While RDDs give fine-grained control over unstructured data, **DataFrames** are Spark's primary high-level API:
+    - **RDDs** give fine-grained control over unstructured data,
+    - **DataFrames** are Spark's primary high-level API:
     - Distributed collections of `Row` objects organized into **named, strongly-typed columns** (conceptually equivalent to a relational table or distributed pandas DataFrame).
     - Unlike RDDs (where Python lambdas are opaque black boxes to Spark), DataFrames express *what* you want declaratively, allowing the **Catalyst Optimizer** and **Tungsten** engine to generate bytecode and optimize execution plans automatically.
 
@@ -424,7 +440,8 @@ def _(mo):
 
 @app.cell
 def _(T, events_rdd, spark):
-    # Method 1: Convert our parsed RDD directly into a typed DataFrame using explicit StructType
+    # Method 1: Convert our parsed RDD directly 
+    # into a typed DataFrame using explicit StructType
     orders_schema = T.StructType([
         T.StructField("event_id", T.StringType(), nullable=False),
         T.StructField("user_id", T.StringType(), nullable=False),
@@ -438,7 +455,8 @@ def _(T, events_rdd, spark):
 
     orders_df = spark.createDataFrame(events_rdd, schema=orders_schema)
 
-    # Method 2: Create a Customer Dimension DataFrame from Python tuples
+    # Method 2: Create a Customer Dimension DataFrame 
+    # from Python tuples
     customers_schema = T.StructType([
         T.StructField("user_id", T.StringType(), nullable=False),
         T.StructField("full_name", T.StringType(), nullable=False),
