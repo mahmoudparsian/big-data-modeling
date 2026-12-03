@@ -1362,7 +1362,7 @@ Record format:
 		<customer_id><,><year><,><transaction_id><,><price>
 
 
-Each record has fours fields:
+Each record has four fields:
 
 * `<customer_id>`
 * `<year>`
@@ -1448,7 +1448,7 @@ spark.stop()
 ~~~
 
 The PySpark will create the following output 
-directores and files:
+directories and files:
 
 	s3://mybucket/output/customers/customer_id=c1/date=2017/<file1>.parquet
 	s3://mybucket/output/customers/customer_id=c1/date=2018/<file2>.parquet
@@ -1482,7 +1482,7 @@ For details on creating a database and schema, see
 [How to create a database in Amazon Athena](https://docs.aws.amazon.com/athena/latest/ug/getting-started.html#step-1-create-a-database)
 
 
-## 5. Create scahema and point to the output created by 
+## 5. Create schema and point to the output created by 
 PySpark program (in Athena Web Console)
 
 ~~~sql
@@ -1571,7 +1571,7 @@ data**):
 <p>Record format:</p>
 <pre><code>	&lt;customer_id&gt;&lt;,&gt;&lt;year&gt;&lt;,&gt;&lt;transaction_id&gt;&lt;,&gt;&lt;price&gt;
 </code></pre>
-<p>Each record has fours fields:</p>
+<p>Each record has four fields:</p>
 <ul>
 <li><code>&lt;customer_id&gt;</code></li>
 <li><code>&lt;year&gt;</code></li>
@@ -1643,7 +1643,7 @@ df.repartition(&quot;customer_id&quot;, &quot;date&quot;)\
 spark.stop()
 </code></pre>
 <p>The PySpark will create the following output
-directores and files:</p>
+directories and files:</p>
 <pre><code>s3://mybucket/output/customers/customer_id=c1/date=2017/&lt;file1&gt;.parquet
 s3://mybucket/output/customers/customer_id=c1/date=2018/&lt;file2&gt;.parquet
 s3://mybucket/output/customers/customer_id=c1/date=2019/&lt;file3&gt;.parquet
@@ -1669,7 +1669,7 @@ Enter</p>
 <p>and choose <strong>Run Query</strong>.</p>
 <p>For details on creating a database and schema, see
 <a href="https://docs.aws.amazon.com/athena/latest/ug/getting-started.html#step-1-create-a-database">How to create a database in Amazon Athena</a></p>
-<h2>5. Create scahema and point to the output created by</h2>
+<h2>5. Create schema and point to the output created by</h2>
 <p>PySpark program (in Athena Web Console)</p>
 <pre><code class="language-sql">CREATE EXTERNAL TABLE `sampledb.customers`(
   `transaction_id` string,

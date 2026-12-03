@@ -10,7 +10,7 @@ import org.apache.commons.lang.StringUtils;
 /**
  * Top Movie Mapper
  *
- * K: hadoop generated, ignoired
+ * K: hadoop generated, ignored
  * V: userID,movieID,rating
  *
  * @author Mahmoud Parsian
