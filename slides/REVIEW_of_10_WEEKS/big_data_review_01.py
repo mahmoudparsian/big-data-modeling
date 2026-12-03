@@ -183,7 +183,13 @@ def _():
     print(f"App Name        : {spark.sparkContext.appName}")
     print(f"Master          : {spark.sparkContext.master}")
     print(f"Default Parallelism (Cores): {sc.defaultParallelism}")
-    return F, T, Window, sc, spark
+
+
+    def rows_differ(df_a, df_b):
+        """Rows in one result but not the other (0 = same rows; columns are compared by position)."""
+        return df_a.exceptAll(df_b).count() + df_b.exceptAll(df_a).count()
+
+    return F, T, Window, rows_differ, sc, spark
 
 
 @app.cell(hide_code=True)
@@ -525,7 +531,58 @@ def _(F, orders_df):
 
     print("=== Exploded Tag Frequencies (DataFrame equivalent of flatMap + reduceByKey) ===")
     exploded_tags_df.show(6)
-    return (enriched_orders_df,)
+    return enriched_orders_df, exploded_tags_df
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### The same two queries in Spark SQL
+    Register the DataFrame as a **temporary view**, then write SQL: `F.when(...).otherwise(...)` becomes `CASE WHEN ... ELSE ... END`,
+    `F.explode` works the same inside `SELECT`, and `groupBy().agg()` becomes `GROUP BY`. `rows_differ` (an `exceptAll` in both directions) proves the results are identical.
+    """)
+    return
+
+
+@app.cell
+def _(enriched_orders_df, exploded_tags_df, orders_df, rows_differ, spark):
+    orders_df.createOrReplaceTempView("raw_orders")
+
+    enriched_orders_sql_df = spark.sql(
+        """
+        SELECT *,
+               ROUND(revenue * 0.08, 2)                          AS tax_amount,
+               ROUND(revenue + ROUND(revenue * 0.08, 2), 2)      AS total_with_tax,
+               CASE WHEN revenue >= 500.0 THEN 'Enterprise / High'
+                    WHEN revenue >= 100.0 THEN 'Mid-Market'
+                    ELSE 'Standard'
+               END                                               AS order_size_tier,
+               array_contains(tags, 'sale')                      AS is_promo_sale
+        FROM raw_orders
+        WHERE revenue >= 25.0
+        ORDER BY total_with_tax DESC
+        """
+    )
+
+    exploded_tags_sql_df = spark.sql(
+        """
+        SELECT tag, COUNT(*) AS tag_frequency
+        FROM (SELECT explode(tags) AS tag FROM raw_orders)
+        GROUP BY tag
+        ORDER BY tag_frequency DESC, tag
+        """
+    )
+
+    print("=== Spark SQL: Transformed & Filtered Orders ===")
+    enriched_orders_sql_df.select(
+        "event_id", "user_id", "region", "category", "revenue", "total_with_tax", "order_size_tier", "is_promo_sale"
+    ).show(8, truncate=False)
+    print("=== Spark SQL: Exploded Tag Frequencies ===")
+    exploded_tags_sql_df.show(6)
+    print("Rows that differ from the DataFrame API results:",
+          rows_differ(enriched_orders_sql_df, enriched_orders_df), "(orders),",
+          rows_differ(exploded_tags_sql_df, exploded_tags_df), "(tags)")
+    return
 
 
 @app.cell(hide_code=True)
@@ -585,6 +642,66 @@ def _(F, Window, customers_df, enriched_orders_df):
 
     print("=== Window Analytics: Regional Rank & Cumulative User Spend ===")
     windowed_analytics_df.show(10, truncate=False)
+    return region_category_summary_df, windowed_analytics_df
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### The same aggregation and window query in Spark SQL
+    `Window.partitionBy(...).orderBy(...)` becomes `OVER (PARTITION BY ... ORDER BY ...)`, and `rowsBetween(Window.unboundedPreceding, Window.currentRow)`
+    becomes `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+    """)
+    return
+
+
+@app.cell
+def _(
+    customers_df,
+    enriched_orders_df,
+    region_category_summary_df,
+    rows_differ,
+    spark,
+    windowed_analytics_df,
+):
+    enriched_orders_df.createOrReplaceTempView("orders")
+    customers_df.createOrReplaceTempView("customers")
+
+    region_category_sql_df = spark.sql(
+        """
+        SELECT region, category,
+               COUNT(event_id)           AS num_orders,
+               COUNT(DISTINCT user_id)   AS unique_buyers,
+               ROUND(SUM(revenue), 2)    AS total_revenue,
+               ROUND(AVG(revenue), 2)    AS avg_revenue,
+               MAX(revenue)              AS max_order
+        FROM orders
+        GROUP BY region, category
+        ORDER BY region, total_revenue DESC
+        """
+    )
+
+    windowed_analytics_sql_df = spark.sql(
+        """
+        SELECT o.region,
+               DENSE_RANK() OVER (PARTITION BY o.region ORDER BY o.revenue DESC) AS region_rank,
+               o.event_id, c.full_name, c.tier, o.category, o.revenue,
+               ROUND(SUM(o.revenue) OVER (PARTITION BY o.user_id ORDER BY o.event_id
+                                          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2)
+                                                                                 AS user_cumulative_spend
+        FROM orders o
+        JOIN customers c ON o.user_id = c.user_id
+        ORDER BY o.region, region_rank
+        """
+    )
+
+    print("=== Spark SQL: Region x Category ===")
+    region_category_sql_df.show(truncate=False)
+    print("=== Spark SQL: Regional Rank & Cumulative User Spend ===")
+    windowed_analytics_sql_df.show(10, truncate=False)
+    print("Rows that differ from the DataFrame API results:",
+          rows_differ(region_category_sql_df, region_category_summary_df), "(summary),",
+          rows_differ(windowed_analytics_sql_df, windowed_analytics_df), "(window)")
     return
 
 
@@ -621,6 +738,36 @@ def _(customers_df, enriched_orders_df, spark):
 
     print("=== Spark SQL Output: Revenue Breakdown by Loyalty Tier ===")
     sql_result_df.show(truncate=False)
+    return (sql_result_df,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### The same query with the DataFrame API
+    `LEFT JOIN ... ON` becomes `join(..., on="user_id", how="left")`, `GROUP BY` becomes `groupBy()`, and each aggregate in the
+    `SELECT` list becomes one function inside `agg()`. `COUNT(o.event_id)` counts only non-null values, and so does `F.count("event_id")`.
+    """)
+    return
+
+
+@app.cell
+def _(F, customers_df, enriched_orders_df, rows_differ, sql_result_df):
+    tier_summary_df = (
+        customers_df.join(enriched_orders_df, on="user_id", how="left")
+        .groupBy(F.col("tier").alias("loyalty_tier"))
+        .agg(
+            F.countDistinct("user_id").alias("active_customers"),
+            F.count("event_id").alias("total_orders"),
+            F.round(F.sum("revenue"), 2).alias("gross_revenue"),
+            F.round(F.avg("revenue"), 2).alias("avg_order_value"),
+        )
+        .orderBy(F.desc("gross_revenue"))
+    )
+
+    print("=== DataFrame API Output: Revenue Breakdown by Loyalty Tier ===")
+    tier_summary_df.show(truncate=False)
+    print("Rows that differ from the Spark SQL result:", rows_differ(tier_summary_df, sql_result_df))
     return
 
 
@@ -658,6 +805,36 @@ def _(F, customers_df, enriched_orders_df):
 
     print("=== Optimized Physical Plan (Notice Filter Pushdown & BroadcastHashJoin) ===")
     optimized_join_df.explain(mode="simple")
+    return (optimized_join_df,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### The same broadcast join in Spark SQL
+    In SQL the broadcast request is a **hint** comment: `/*+ BROADCAST(c) */`. Catalyst builds the same kind of physical plan.
+    """)
+    return
+
+
+@app.cell
+def _(customers_df, enriched_orders_df, optimized_join_df, rows_differ, spark):
+    enriched_orders_df.createOrReplaceTempView("orders")
+    customers_df.createOrReplaceTempView("customers")
+
+    optimized_join_sql_df = spark.sql(
+        """
+        SELECT /*+ BROADCAST(c) */
+               o.user_id, o.event_id, o.region, o.revenue, c.tier
+        FROM orders o
+        JOIN customers c ON o.user_id = c.user_id
+        WHERE o.region IN ('US', 'EU')
+        """
+    )
+
+    print("=== Spark SQL Physical Plan (same BroadcastHashJoin) ===")
+    optimized_join_sql_df.explain(mode="simple")
+    print("Rows that differ from the DataFrame API result:", rows_differ(optimized_join_sql_df, optimized_join_df))
     return
 
 
@@ -724,6 +901,43 @@ def _(
         ], gap=1.5),
         mo.ui.table(live_table_pd, selection=None),
     ])
+    return (summary_row,)
+
+
+@app.cell(hide_code=True)
+def _(
+    customers_df,
+    enriched_orders_df,
+    min_rev_slider,
+    mo,
+    region_selector,
+    spark,
+    summary_row,
+):
+    # The same live summary in Spark SQL (the WHERE clause follows the controls above)
+    enriched_orders_df.createOrReplaceTempView("orders")
+    customers_df.createOrReplaceTempView("customers")
+
+    _where = f"revenue >= {float(min_rev_slider.value)}"
+    if region_selector.value != "ALL":
+        _where += f" AND region = '{region_selector.value}'"   # value comes from the fixed dropdown list
+    _live_sql = f"""SELECT COUNT(*)                        AS cnt,
+           COALESCE(SUM(revenue), 0.0)     AS rev,
+           COALESCE(AVG(revenue), 0.0)     AS avg_rev
+    FROM orders
+    WHERE {_where}"""
+    _sql_row = spark.sql(_live_sql).collect()[0]
+    _same = (
+        _sql_row["cnt"] == summary_row["cnt"]
+        and abs(_sql_row["rev"] - summary_row["rev"]) < 1e-9
+        and abs(_sql_row["avg_rev"] - summary_row["avg_rev"]) < 1e-9
+    )
+
+    mo.md(
+        f"**The same summary in Spark SQL:**\n\n```sql\n{_live_sql}\n```\n\n"
+        f"SQL result: {_sql_row['cnt']} orders · ${_sql_row['rev']:,.2f} · ${_sql_row['avg_rev']:,.2f} "
+        f"(same as the DataFrame API above: **{_same}**)"
+    )
     return
 
 

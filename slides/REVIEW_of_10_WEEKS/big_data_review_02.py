@@ -26,9 +26,19 @@ def _():
         return df.toPandas()
 
 
-    def answer(*items):
+    def answer(*items, title="👉 Show the answer"):
         """Fold an answer into a closed box, so the class can try the question first."""
-        return mo.accordion({"👉 Show the answer": mo.vstack(list(items))})
+        return mo.accordion({title: mo.vstack(list(items))})
+
+
+    def sql_answer(*items):
+        """Fold the other-API version (Spark SQL or DataFrame API) of a solution into its own box."""
+        return answer(*items, title="🔁 Show the same solution in the other API")
+
+
+    def rows_differ(df_a, df_b):
+        """Rows in one result but not the other (0 = same rows; columns are compared by position)."""
+        return df_a.exceptAll(df_b).count() + df_b.exceptAll(df_a).count()
 
 
     mo.md(r"""
@@ -60,8 +70,14 @@ def _():
     4. **Solution** (a code cell): the code that answers it. Its output is folded in a
        **"Show the answer"** box: try the question first, then open the box. The answer text
        explains the result, and every number in it is computed by Spark, not typed by hand.
+    5. **Same solution, other API** (a code cell): every DataFrame solution is also written in
+       **Spark SQL**, and every SQL solution with the **DataFrame API**, in a folded
+       **"Show the same solution in the other API"** box. `rows_differ` (an `exceptAll` in
+       both directions) proves the two return the same rows. Graph *algorithms* (BFS,
+       shortest paths, connected components) get a SQL version with a recursive query
+       (`WITH RECURSIVE`, Spark 4.1+); PageRank has no plain SQL version.
 
-    **Run it:** `marimo edit final_review_90min.py`
+    **Run it:** `marimo edit big_data_review_02.py`
     (needs `pyspark`, `graphframes-py==0.12.2`, `pandas`, `marimo`; Spark downloads the
     GraphFrames Java library the first time, see the next cell).
     """)
@@ -77,7 +93,9 @@ def _():
         logging,
         mo,
         os,
+        rows_differ,
         shutil,
+        sql_answer,
         table,
         tempfile,
     )
@@ -732,6 +750,52 @@ def _(F, answer, logging, mo, raw_trips_df, sc, table):
     return (trips_df,)
 
 
+@app.cell
+def _(logging, mo, raw_trips_df, rows_differ, sc, spark, sql_answer, table, trips_df):
+    raw_trips_df.createOrReplaceTempView("raw_trips")
+
+    # the same trap in SQL: CAST fails under ANSI mode (logs silenced for this one call)
+    sc.setLogLevel("OFF")
+    logging.getLogger("DataFrameQueryContextLogger").disabled = True
+    try:
+        spark.sql("SELECT CAST(fare AS DOUBLE) FROM raw_trips").collect()
+        _sql_cast_result = "no error (ANSI mode is off)"
+    except Exception as _err:
+        _sql_cast_result = f"`{type(_err).__name__}`: " + str(_err).splitlines()[0][:110]
+    finally:
+        sc.setLogLevel("ERROR")
+        logging.getLogger("DataFrameQueryContextLogger").disabled = False
+
+    # the fix: TRY_CAST, then keep only complete rows
+    _clean_sql = """
+    SELECT trip_id, card_id, from_station, to_station, hour, fare
+    FROM (SELECT trip_id, card_id, from_station, to_station,
+                 TRY_CAST(hour AS INT)    AS hour,
+                 TRY_CAST(fare AS DOUBLE) AS fare
+          FROM raw_trips)
+    WHERE to_station IS NOT NULL AND hour IS NOT NULL AND fare IS NOT NULL
+    """
+    _trips_sql_df = spark.sql(_clean_sql)
+
+    sql_answer(
+        mo.md(f"""
+    **Spark SQL** (`raw_trips` is a temp view of `raw_trips_df`):
+
+    ```sql{_clean_sql}```
+
+    Plain `CAST(fare AS DOUBLE)` in SQL: {_sql_cast_result}
+
+    **{_trips_sql_df.count()}** clean rows; rows that differ from the DataFrame `trips_df`:
+    **{rows_differ(_trips_sql_df, trips_df)}**. The first rows:
+    """),
+        table(_trips_sql_df.orderBy("trip_id").limit(5)),
+        mo.md("""
+    `F.col(c).try_cast(t)` ↔ `TRY_CAST(c AS t)`; `na.drop(subset=[...])` ↔ `WHERE c IS NOT NULL AND ...`.
+    """),
+    )
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -771,16 +835,16 @@ def _(F, answer, mo, table, trips_df):
         .when(F.col("hour").between(17, 19), "PM peak")
         .otherwise("off-peak"),
     )
-    _by_period_df = (
+    by_period_df = (
         trips_period_df.groupBy("period")
         .agg(F.count("*").alias("trips"), F.round(F.sum("fare"), 2).alias("revenue"))
         .orderBy(F.desc("revenue"), "period")
     )
-    _top = _by_period_df.collect()
+    _top = by_period_df.collect()
     _top = _top[0] if _top else None
 
     answer(
-        table(_by_period_df),
+        table(by_period_df),
         mo.md(f"""
     **Answer:** the **{_top['period']}** brings the most money: **{_top['trips']}** trips,
     **${_top['revenue']:.2f}**.
@@ -791,7 +855,38 @@ def _(F, answer, mo, table, trips_df):
     aggregation before the shuffle and a final one after it. `between(7, 9)` includes both ends.
     """),
     )
-    return (trips_period_df,)
+    return by_period_df, trips_period_df
+
+
+@app.cell
+def _(by_period_df, mo, rows_differ, spark, sql_answer, table, trips_df):
+    trips_df.createOrReplaceTempView("trips")
+
+    _period_sql = """
+    SELECT period,
+           COUNT(*)            AS trips,
+           ROUND(SUM(fare), 2) AS revenue
+    FROM (SELECT *,
+                 CASE WHEN hour BETWEEN 7 AND 9   THEN 'AM peak'
+                      WHEN hour BETWEEN 17 AND 19 THEN 'PM peak'
+                      ELSE 'off-peak'
+                 END AS period
+          FROM trips)
+    GROUP BY period
+    ORDER BY revenue DESC, period
+    """
+    _period_sql_df = spark.sql(_period_sql)
+
+    sql_answer(
+        mo.md(f"**Spark SQL** (`trips` is a temp view of `trips_df`):\n\n```sql{_period_sql}```"),
+        table(_period_sql_df),
+        mo.md(f"""
+    Rows that differ from the DataFrame result: **{rows_differ(_period_sql_df, by_period_df)}**.
+    `F.when(...).when(...).otherwise(...)` ↔ `CASE WHEN ... WHEN ... ELSE ... END`;
+    `withColumn` ↔ an extra expression in an inner `SELECT *, ...`; `groupBy().agg()` ↔ `GROUP BY`.
+    """),
+    )
+    return
 
 
 @app.cell(hide_code=True)
@@ -864,6 +959,17 @@ def _(F, answer, mo, stations_df, table, trips_df):
     return (zone_summary_df,)
 
 
+@app.cell
+def _(mo, sql_answer):
+    sql_answer(
+        mo.md("""
+    The Spark SQL version of this query **is Question 12**: try writing it yourself first, then
+    compare. Question 12 also proves that both versions return exactly the same rows.
+    """)
+    )
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -883,22 +989,79 @@ def _(mo):
 
 @app.cell
 def _(answer, cards_df, mo, table, trips_df):
-    _never_rode = cards_df.join(trips_df, "card_id", "left_anti").orderBy("card_id")
-    _unregistered = trips_df.join(cards_df, "card_id", "left_anti").orderBy("trip_id")
-    _active = cards_df.join(trips_df, "card_id", "left_semi")
+    never_rode_df = cards_df.join(trips_df, "card_id", "left_anti").orderBy("card_id")
+    unregistered_df = trips_df.join(cards_df, "card_id", "left_anti").orderBy("trip_id")
+    active_cards_df = cards_df.join(trips_df, "card_id", "left_semi")
 
     answer(
         mo.md("**(a) Registered cards that never rode:**"),
-        table(_never_rode),
+        table(never_rode_df),
         mo.md("**(b) Trips by cards that are not registered:**"),
-        table(_unregistered.select("trip_id", "card_id", "from_station", "to_station")),
+        table(unregistered_df.select("trip_id", "card_id", "from_station", "to_station")),
         mo.md(f"""
-    **(c)** **{_active.count()}** of the {cards_df.count()} registered cards rode at least once.
+    **(c)** **{active_cards_df.count()}** of the {cards_df.count()} registered cards rode at least once.
 
     **Why it works:** `left_anti` keeps a left row only when **no** right row matches, and
     returns only the left columns. `left_semi` is its opposite: it keeps a left row when
     **at least one** right row matches, and, unlike an inner join, it never repeats the left row,
     even when a card has many trips. That is why (c) counts cards, not trips.
+    """),
+    )
+    return active_cards_df, never_rode_df, unregistered_df
+
+
+@app.cell
+def _(
+    active_cards_df,
+    cards_df,
+    mo,
+    never_rode_df,
+    rows_differ,
+    spark,
+    sql_answer,
+    table,
+    trips_df,
+    unregistered_df,
+):
+    trips_df.createOrReplaceTempView("trips")
+    cards_df.createOrReplaceTempView("cards")
+
+    _sql_a = """
+    SELECT c.*
+    FROM cards c LEFT ANTI JOIN trips t ON c.card_id = t.card_id
+    ORDER BY c.card_id
+    """
+    _sql_b = """
+    SELECT t.*
+    FROM trips t
+    WHERE NOT EXISTS (SELECT 1 FROM cards c WHERE c.card_id = t.card_id)
+    ORDER BY t.trip_id
+    """
+    _sql_c = """
+    SELECT COUNT(*) AS active_cards
+    FROM cards c LEFT SEMI JOIN trips t ON c.card_id = t.card_id
+    """
+    _a_df = spark.sql(_sql_a)
+    _b_df = spark.sql(_sql_b)
+    _c_rows = spark.sql(_sql_c).collect()
+    _c = _c_rows[0]["active_cards"] if _c_rows else None
+
+    # compare by column NAME order of the SQL result (a USING-style join may put card_id first)
+    _diff = (rows_differ(_a_df, never_rode_df.select(*_a_df.columns))
+             + rows_differ(_b_df, unregistered_df.select(*_b_df.columns)))
+
+    sql_answer(
+        mo.md(f"**(a) Spark SQL** (Spark's `LEFT ANTI JOIN`):\n\n```sql{_sql_a}```"),
+        table(_a_df),
+        mo.md(f"**(b) Spark SQL** (standard SQL `NOT EXISTS`, works in every database):\n\n```sql{_sql_b}```"),
+        table(_b_df.select("trip_id", "card_id", "from_station", "to_station")),
+        mo.md(f"""
+    **(c) Spark SQL** (`LEFT SEMI JOIN`; standard SQL would use `WHERE EXISTS (...)`):
+
+    ```sql{_sql_c}```
+
+    → **{_c}** active cards (DataFrame API: {active_cards_df.count()}).
+    Rows that differ from the DataFrame results in (a) + (b): **{_diff}**.
     """),
     )
     return
@@ -954,14 +1117,14 @@ def _(F, Window, answer, mo, table, trips_df):
                 "running_fare", "hours_since_prev")
         .orderBy("card_id", "trip_no")
     )
-    _first_trips = rider_day_df.filter("trip_no = 1").select("card_id", "trip_id", "hour")
+    first_trips_df = rider_day_df.filter("trip_no = 1").select("card_id", "trip_id", "hour")
     _c01 = rider_day_df.filter("card_id = 'C01'").collect()
     _c01_last = _c01[-1] if _c01 else None
 
     answer(
         table(rider_day_df),
         mo.md("**First trip of the day for each card** (`filter(trip_no = 1)`):"),
-        table(_first_trips),
+        table(first_trips_df),
         mo.md(f"""
     **Reading it:** card C01 made **{len(_c01)}** trips and spent
     **${_c01_last['running_fare']:.2f}** by its last one (the last `running_fare` = the
@@ -972,6 +1135,59 @@ def _(F, Window, answer, mo, table, trips_df):
     so `hours_since_prev` is `null` there. Without `rowsBetween(unboundedPreceding,
     currentRow)` an ordered `sum` would use a RANGE frame, which treats trips with the same
     hour as one step; spelling out the frame makes it a true row-by-row running total.
+    """),
+    )
+    return first_trips_df, rider_day_df
+
+
+@app.cell
+def _(first_trips_df, mo, rider_day_df, rows_differ, spark, sql_answer, table, trips_df):
+    trips_df.createOrReplaceTempView("trips")
+
+    _rider_day_sql = """
+    SELECT card_id,
+           ROW_NUMBER() OVER w                    AS trip_no,
+           trip_id, from_station, to_station, hour, fare,
+           ROUND(SUM(fare) OVER (PARTITION BY card_id ORDER BY hour, trip_id
+                                 ROWS BETWEEN UNBOUNDED PRECEDING
+                                      AND CURRENT ROW), 2) AS running_fare,
+           hour - LAG(hour, 1) OVER w            AS hours_since_prev
+    FROM trips
+    WINDOW w AS (PARTITION BY card_id ORDER BY hour, trip_id)
+    ORDER BY card_id, trip_no
+    """
+    _first_sql = f"""
+    SELECT card_id, trip_id, hour
+    FROM ({_rider_day_sql.strip()}) AS rider_day
+    WHERE trip_no = 1
+    """
+    _rider_day_sql_df = spark.sql(_rider_day_sql)
+    _first_sql_df = spark.sql(_first_sql)
+    _diff = rows_differ(_rider_day_sql_df, rider_day_df) + rows_differ(_first_sql_df, first_trips_df)
+
+    sql_answer(
+        mo.md(f"""
+    **Spark SQL:** the named window `w` (the `WINDOW` clause) serves `ROW_NUMBER` and `LAG`; the
+    running sum needs its own frame, so its window is written out in full (Spark does not
+    accept `OVER (w ROWS BETWEEN ...)`):
+
+    ```sql{_rider_day_sql}```
+
+    **First trip of the day:** a window value cannot be used in `WHERE` of the same `SELECT`,
+    so wrap the query and filter outside:
+
+    ```sql
+    SELECT card_id, trip_id, hour
+    FROM ( ...the query above... ) AS rider_day
+    WHERE trip_no = 1
+    ```
+    """),
+        table(_first_sql_df),
+        mo.md(f"""
+    Rows that differ from the DataFrame results (both tables): **{_diff}**.
+    `Window.partitionBy(...).orderBy(...)` ↔ `OVER (PARTITION BY ... ORDER BY ...)`;
+    `.rowsBetween(Window.unboundedPreceding, Window.currentRow)` ↔
+    `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
     """),
     )
     return
@@ -1028,6 +1244,25 @@ def _(answer, mo, spark, stations_df, table, trips_df, zone_summary_df):
     return
 
 
+@app.cell
+def _(mo, sql_answer):
+    sql_answer(
+        mo.md("""
+    The DataFrame API version of this SQL query **is Question 9** (`zone_summary_df`), and the
+    `rows_differ` check above compares the two. Line by line:
+
+    | Spark SQL | DataFrame API |
+    | :--- | :--- |
+    | `FROM trips t JOIN stations s ON t.from_station = s.station_id` | `trips_df.join(stations_df, trips_df.from_station == stations_df.station_id, "inner")` |
+    | `GROUP BY s.zone` | `.groupBy("zone")` |
+    | `COUNT(*) AS trips`, `COUNT(DISTINCT t.card_id) AS riders` | `.agg(F.count("*").alias("trips"), F.countDistinct("card_id").alias("riders"), ...)` |
+    | `ROUND(SUM(t.fare), 2) AS revenue`, `ROUND(AVG(t.fare), 2) AS avg_fare` | `F.round(F.sum("fare"), 2).alias("revenue")`, `F.round(F.avg("fare"), 2).alias("avg_fare")` |
+    | `ORDER BY revenue DESC, s.zone` | `.orderBy(F.desc("revenue"), "zone")` |
+    """)
+    )
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -1049,7 +1284,7 @@ def _(mo):
 
 @app.cell
 def _(F, contextlib, io, mo, stations_df, trips_period_df):
-    _q = (
+    am_peak_df = (
         trips_period_df
         .filter(F.col("period") == "AM peak")
         .join(F.broadcast(stations_df), trips_period_df.from_station == stations_df.station_id)
@@ -1058,13 +1293,45 @@ def _(F, contextlib, io, mo, stations_df, trips_period_df):
     )
     _buf = io.StringIO()
     with contextlib.redirect_stdout(_buf):  # explain() prints; we capture it to show it here
-        _q.explain()
+        am_peak_df.explain()
     _plan = _buf.getvalue()
 
     mo.md(
         f"Plan uses `BroadcastHashJoin`: **{'BroadcastHashJoin' in _plan}** · "
         f"has an `Exchange` (shuffle) for the `groupBy`: **{'Exchange' in _plan}**\n\n"
         f"```text\n{_plan}\n```"
+    )
+    return (am_peak_df,)
+
+
+@app.cell
+def _(am_peak_df, contextlib, io, mo, rows_differ, spark, sql_answer, stations_df, trips_period_df):
+    trips_period_df.createOrReplaceTempView("trips_period")
+    stations_df.createOrReplaceTempView("stations")
+
+    _am_sql = """
+    SELECT /*+ BROADCAST(s) */
+           s.name, COUNT(*) AS am_trips
+    FROM trips_period t
+    JOIN stations s ON t.from_station = s.station_id
+    WHERE t.period = 'AM peak'
+    GROUP BY s.name
+    """
+    _am_sql_df = spark.sql(_am_sql)
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _am_sql_df.explain()
+    _plan = _buf.getvalue()
+
+    sql_answer(
+        mo.md(
+            f"**Spark SQL:** the broadcast request is a **hint** comment, `/*+ BROADCAST(s) */`.\n\n"
+            f"```sql{_am_sql}```\n\n"
+            f"Plan uses `BroadcastHashJoin`: **{'BroadcastHashJoin' in _plan}** · "
+            f"has an `Exchange` for the `GROUP BY`: **{'Exchange' in _plan}** · "
+            f"rows that differ from the DataFrame result: **{rows_differ(_am_sql_df, am_peak_df)}**\n\n"
+            f"```text\n{_plan}\n```"
+        )
     )
     return
 
@@ -1140,7 +1407,7 @@ def _(mo):
 
 @app.cell
 def _(F, answer, g, mo, table):
-    _deg_df = (
+    degrees_df = (
         g.vertices.select("id", "name")
         .join(g.inDegrees, "id", "left")
         .join(g.outDegrees, "id", "left")
@@ -1148,7 +1415,7 @@ def _(F, answer, g, mo, table):
         .fillna(0, subset=["inDegree", "outDegree", "degree"])
         .orderBy(F.desc("degree"), "id")
     )
-    _deg_rows = _deg_df.collect()
+    _deg_rows = degrees_df.collect()
     _top_degree = _deg_rows[0]["degree"] if _deg_rows else 0
     _hubs = [r["name"] for r in _deg_rows if r["degree"] == _top_degree]
     _unbalanced = [r for r in _deg_rows if r["inDegree"] != r["outDegree"]]
@@ -1161,7 +1428,7 @@ def _(F, answer, g, mo, table):
     _same = _by_hand.exceptAll(g.inDegrees).count() + g.inDegrees.exceptAll(_by_hand).count() == 0
 
     answer(
-        table(_deg_df),
+        table(degrees_df),
         mo.md(f"""
     **Answer:** the busiest hub(s), with degree **{_top_degree}**: **{", ".join(_hubs)}**.
 
@@ -1175,6 +1442,41 @@ def _(F, answer, g, mo, table):
     with that `src`; degree = in + out. GraphFrames computes them with exactly the `groupBy`
     shown in the code. A vertex with no edges at all would be missing from all three tables,
     which is why we start from `g.vertices` and left-join.
+    """),
+    )
+    return (degrees_df,)
+
+
+@app.cell
+def _(degrees_df, g, mo, rows_differ, spark, sql_answer, table):
+    g.vertices.createOrReplaceTempView("vertices")
+    g.edges.createOrReplaceTempView("edges")
+
+    _deg_sql = """
+    WITH ins  AS (SELECT dst AS id, COUNT(*) AS inDegree  FROM edges GROUP BY dst),
+         outs AS (SELECT src AS id, COUNT(*) AS outDegree FROM edges GROUP BY src)
+    SELECT v.id, v.name,
+           COALESCE(i.inDegree, 0)                           AS inDegree,
+           COALESCE(o.outDegree, 0)                          AS outDegree,
+           COALESCE(i.inDegree, 0) + COALESCE(o.outDegree, 0) AS degree
+    FROM vertices v
+    LEFT JOIN ins  i ON v.id = i.id
+    LEFT JOIN outs o ON v.id = o.id
+    ORDER BY degree DESC, v.id
+    """
+    _deg_sql_df = spark.sql(_deg_sql)
+
+    sql_answer(
+        mo.md(f"""
+    **Spark SQL:** a graph is two tables, so register `g.vertices` and `g.edges` as views;
+    degrees are then two `GROUP BY`s and two `LEFT JOIN`s:
+
+    ```sql{_deg_sql}```
+    """),
+        table(_deg_sql_df),
+        mo.md(f"""
+    Rows that differ from the GraphFrames result: **{rows_differ(_deg_sql_df, degrees_df)}**.
+    `fillna(0)` ↔ `COALESCE(x, 0)`.
     """),
     )
     return
@@ -1200,30 +1502,82 @@ def _(mo):
 
 @app.cell
 def _(answer, g, mo, table):
-    _one_way = (
+    one_way_df = (
         g.find("(a)-[e]->(b); !(b)-[]->(a)")
         .selectExpr("a.name AS from_station", "b.name AS to_station", "e.line AS line", "e.minutes AS minutes")
         .orderBy("from_station", "to_station")
     )
-    _two_stop = (
+    two_stop_df = (
         g.find("(a)-[e1]->(b); (b)-[e2]->(c)")
         .filter("a.id != c.id")
         .selectExpr("a.name AS start", "b.name AS via", "c.name AS finish",
                     "e1.minutes + e2.minutes AS minutes")
     )
-    _n_two_stop = _two_stop.count()
+    _n_two_stop = two_stop_df.count()
 
     answer(
         mo.md("**(a) One-way segments:**"),
-        table(_one_way),
+        table(one_way_df),
         mo.md(f"**(b)** There are **{_n_two_stop}** two-stop rides. The 5 fastest:"),
-        table(_two_stop.orderBy("minutes", "start", "via", "finish").limit(5)),
+        table(two_stop_df.orderBy("minutes", "start", "via", "finish").limit(5)),
         mo.md("""
     **Why it works:** a motif is a list of edge patterns separated by `;`. Names that appear
     in several patterns (like `b`) must be the **same vertex**, which is how `a → b → c`
     chains. `!(b)-[]->(a)` is a **negated** pattern: keep the match only if that edge does not
     exist. The result columns `a`, `b`, `e` are structs, so you reach the fields with
     `a.name`, `e.minutes`, and `filter` / `orderBy` work as on any DataFrame.
+    """),
+    )
+    return one_way_df, two_stop_df
+
+
+@app.cell
+def _(g, mo, one_way_df, rows_differ, spark, sql_answer, table, two_stop_df):
+    g.vertices.createOrReplaceTempView("vertices")
+    g.edges.createOrReplaceTempView("edges")
+
+    _sql_one_way = """
+    SELECT a.name AS from_station, b.name AS to_station, e.line, e.minutes
+    FROM edges e
+    JOIN vertices a ON a.id = e.src
+    JOIN vertices b ON b.id = e.dst
+    WHERE NOT EXISTS (SELECT 1 FROM edges r WHERE r.src = e.dst AND r.dst = e.src)
+    ORDER BY from_station, to_station
+    """
+    _sql_two_stop = """
+    SELECT a.name AS start, b.name AS via, c.name AS finish,
+           e1.minutes + e2.minutes AS minutes
+    FROM edges e1
+    JOIN edges e2   ON e2.src = e1.dst    -- (a)-[e1]->(b); (b)-[e2]->(c)
+    JOIN vertices a ON a.id = e1.src
+    JOIN vertices b ON b.id = e1.dst
+    JOIN vertices c ON c.id = e2.dst
+    WHERE e1.src <> e2.dst                -- a.id != c.id
+    """
+    _one_way_sql_df = spark.sql(_sql_one_way)
+    _two_stop_sql_df = spark.sql(_sql_two_stop)
+    _diff = rows_differ(_one_way_sql_df, one_way_df) + rows_differ(_two_stop_sql_df, two_stop_df)
+
+    sql_answer(
+        mo.md(f"""
+    **Spark SQL:** a motif is a **self-join** of the edges table, and a negated pattern
+    `!(b)-[]->(a)` is a `NOT EXISTS`.
+
+    **(a)**
+
+    ```sql{_sql_one_way}```
+    """),
+        table(_one_way_sql_df),
+        mo.md(f"""
+    **(b)**
+
+    ```sql{_sql_two_stop}```
+
+    → **{_two_stop_sql_df.count()}** two-stop rides (GraphFrames: {two_stop_df.count()}).
+    Rows that differ from the GraphFrames results in (a) + (b): **{_diff}**.
+
+    Each `(x)-[e]->(y)` in the pattern is one copy of `edges`; a name used twice, like `b`, is a
+    join condition (`e2.src = e1.dst`); reading `a.name` is a join to `vertices`.
     """),
     )
     return
@@ -1265,7 +1619,7 @@ def _(F, answer, g, mo, table):
     _there, _there_hops = bfs_route(g, "Central", "Airport")
     _back, _back_hops = bfs_route(g, "Airport", "Central")
 
-    _sp = (
+    hops_df = (
         g.shortestPaths(landmarks=["S1", "S5"])
         .select("id", "name",
                 F.col("distances").getItem("S1").alias("hops_to_Central"),
@@ -1279,7 +1633,7 @@ def _(F, answer, g, mo, table):
     Airport → Central: **{_back}** ({_back_hops} hops).
     """),
         mo.md("**(b)** `shortestPaths` (hops **to** each landmark; `NaN`/empty = cannot get there):"),
-        table(_sp),
+        table(hops_df),
         mo.md("""
     **Why it works:** BFS explores the graph level by level (all stations 1 edge away, then
     2, ...) and stops at the first level that reaches the target, so it finds a path with the
@@ -1290,7 +1644,89 @@ def _(F, answer, g, mo, table):
     time you would need a weighted algorithm.
     """),
     )
-    return (bfs_route,)
+    return bfs_route, hops_df
+
+
+@app.cell
+def _(bfs_route, g, hops_df, mo, rows_differ, spark, sql_answer, table):
+    g.vertices.createOrReplaceTempView("vertices")
+    g.edges.createOrReplaceTempView("edges")
+    spark.sql("""
+        SELECT a.name AS from_name, b.name AS to_name
+        FROM edges e JOIN vertices a ON a.id = e.src JOIN vertices b ON b.id = e.dst
+    """).createOrReplaceTempView("named_edges")
+
+
+    def sql_route(start_name, end_name):
+        """Fewest-hop route with a recursive SQL query: walk every path that never repeats a station."""
+        _rows = spark.sql(f"""
+            WITH RECURSIVE paths(station, hops, path) AS (
+                SELECT '{start_name}', 0, array('{start_name}')                -- anchor: the start
+                UNION ALL
+                SELECT e.to_name, p.hops + 1, concat(p.path, array(e.to_name)) -- one more edge
+                FROM paths p JOIN named_edges e ON e.from_name = p.station
+                WHERE NOT array_contains(p.path, e.to_name)                    -- no loops
+            )
+            SELECT hops, array_join(path, ' → ') AS route
+            FROM paths
+            WHERE station = '{end_name}'
+            ORDER BY hops, route
+            LIMIT 1
+        """).collect()
+        if not _rows:
+            return f"no route from {start_name} to {end_name}", 0
+        return _rows[0]["route"], _rows[0]["hops"]
+
+
+    _there_sql = sql_route("Central", "Airport")
+    _back_sql = sql_route("Airport", "Central")
+    _same_routes = _there_sql == bfs_route(g, "Central", "Airport") and _back_sql == bfs_route(g, "Airport", "Central")
+
+    _hops_sql = """
+    WITH RECURSIVE back(station, landmark, hops, path) AS (
+        SELECT id, id, 0, array(id)                         -- anchor: each landmark, 0 hops
+        FROM vertices WHERE id IN ('S1', 'S5')
+        UNION ALL
+        SELECT e.src, b.landmark, b.hops + 1, concat(b.path, array(e.src))
+        FROM back b JOIN edges e ON e.dst = b.station       -- walk edges BACKWARD
+        WHERE NOT array_contains(b.path, e.src)
+    )
+    SELECT v.id, v.name,
+           MIN(CASE WHEN b.landmark = 'S1' THEN b.hops END) AS hops_to_Central,
+           MIN(CASE WHEN b.landmark = 'S5' THEN b.hops END) AS hops_to_Airport
+    FROM vertices v
+    LEFT JOIN back b ON b.station = v.id
+    GROUP BY v.id, v.name
+    ORDER BY v.id
+    """
+    _hops_sql_df = spark.sql(_hops_sql)
+
+    sql_answer(
+        mo.md(f"""
+    **Spark SQL (recursive queries, Spark 4.1+):** BFS and shortest paths are *iterative*
+    algorithms, and SQL's iteration tool is `WITH RECURSIVE`: an **anchor** query (where we
+    start) `UNION ALL` a **recursive** query (one more edge), repeated until no new rows appear.
+
+    **(a)** `sql_route(start, end)` (code in this cell) keeps the path as an array, never
+    revisits a station, and returns the path with the fewest hops:
+    Central → Airport: **{_there_sql[0]}** ({_there_sql[1]} hop) ·
+    Airport → Central: **{_back_sql[0]}** ({_back_sql[1]} hops).
+    Same routes as GraphFrames `bfs`: **{_same_routes}**.
+
+    **(b)** Hops **to** each landmark = walk the edges **backward** from the landmark:
+
+    ```sql{_hops_sql}```
+    """),
+        table(_hops_sql_df),
+        mo.md(f"""
+    Rows that differ from `shortestPaths`: **{rows_differ(_hops_sql_df, hops_df)}**.
+
+    **Trade-off:** this SQL lists **every** loop-free path and keeps the shortest, so its work
+    grows very fast with graph size; GraphFrames' BFS and `shortestPaths` stop expanding a
+    station once it is reached. Fine for 9 stations, not for a real network.
+    """),
+    )
+    return (sql_route,)
 
 
 @app.cell(hide_code=True)
@@ -1317,20 +1753,21 @@ def _(mo):
 @app.cell
 def _(F, answer, g, mo, table):
     _cc = g.connectedComponents()
-    _pieces = (
+    components_df = (
         _cc.groupBy("component")
         .agg(F.sort_array(F.collect_list("name")).alias("stations"), F.count("*").alias("size"))
         .orderBy(F.desc("size"))
         .select("size", "stations")
     )
-    _n_pieces = _pieces.count()
+    _n_pieces = components_df.count()
 
-    _pr = (
-        g.pageRank(resetProbability=0.15, maxIter=10)
-        .vertices.select("id", "name", F.round("pagerank", 3).alias("pagerank"))
+    pagerank_vertices_df = g.pageRank(resetProbability=0.15, maxIter=10).vertices
+    pagerank_df = (
+        pagerank_vertices_df
+        .select("id", "name", F.round("pagerank", 3).alias("pagerank"))
         .orderBy(F.desc("pagerank"), "id")
     )
-    _leader = _pr.collect()
+    _leader = pagerank_df.collect()
     _leader = _leader[0] if _leader else None
 
     # where does each station send its score? (its outgoing edges)
@@ -1339,16 +1776,16 @@ def _(F, answer, g, mo, table):
         for r in g.edges.groupBy("src").agg(F.sort_array(F.collect_list("dst")).alias("targets")).collect()
     }
     _names = {r["id"]: r["name"] for r in g.vertices.collect()}
-    _feeders = [_names[s] for s, t in _out_of.items() if t == [_leader["id"]]]
+    pagerank_feeders = [_names[s] for s, t in _out_of.items() if t == [_leader["id"]]]
 
     answer(
         mo.md(f"**(a)** The network has **{_n_pieces}** connected components:"),
-        table(_pieces),
+        table(components_df),
         mo.md("**(b)** PageRank (10 iterations, reset probability 0.15):"),
-        table(_pr),
+        table(pagerank_df),
         mo.md(f"""
     **Answer:** the PageRank leader is **{_leader['name']}** (score {_leader['pagerank']}).
-    Stations whose **only** outgoing edge goes to {_leader['name']}: **{_feeders}**, so they
+    Stations whose **only** outgoing edge goes to {_leader['name']}: **{pagerank_feeders}**, so they
     pass their **whole** score to it at every iteration. The degree hub(s) from Question 13
     split their score over several edges instead.
 
@@ -1361,6 +1798,92 @@ def _(F, answer, g, mo, table):
     where they agree and where they differ.
     """),
     )
+    return components_df, pagerank_df, pagerank_feeders, pagerank_vertices_df
+
+
+@app.cell
+def _(
+    components_df,
+    g,
+    mo,
+    pagerank_df,
+    pagerank_feeders,
+    pagerank_vertices_df,
+    rows_differ,
+    spark,
+    sql_answer,
+    table,
+):
+    g.vertices.createOrReplaceTempView("vertices")
+    g.edges.createOrReplaceTempView("edges")
+    pagerank_vertices_df.createOrReplaceTempView("pagerank_vertices")
+
+    # (a) connected components: who can reach whom, IGNORING edge direction;
+    #     a component is labeled by the smallest station id it contains
+    _cc_sql = """
+    WITH RECURSIVE reach(start, station, path) AS (
+        SELECT id, id, array(id) FROM vertices                -- anchor: every station reaches itself
+        UNION ALL
+        SELECT r.start, u.b, concat(r.path, array(u.b))
+        FROM reach r
+        JOIN (SELECT src AS a, dst AS b FROM edges
+              UNION SELECT dst, src FROM edges) u              -- both directions
+          ON u.a = r.station
+        WHERE NOT array_contains(r.path, u.b)
+    ),
+    labels AS (SELECT start AS id, MIN(station) AS component FROM reach GROUP BY start)
+    SELECT COUNT(*) AS size, sort_array(collect_list(v.name)) AS stations
+    FROM labels l JOIN vertices v ON v.id = l.id
+    GROUP BY l.component
+    ORDER BY size DESC
+    """
+    _cc_sql_df = spark.sql(_cc_sql)
+
+    # (b) PageRank itself stays in GraphFrames; the ranking and the "feeders" are plain SQL
+    _rank_sql = """
+    SELECT id, name, ROUND(pagerank, 3) AS pagerank
+    FROM pagerank_vertices
+    ORDER BY pagerank DESC, id
+    """
+    _rank_sql_df = spark.sql(_rank_sql)
+    _leader_rows = _rank_sql_df.limit(1).collect()
+    _leader_id = _leader_rows[0]["id"] if _leader_rows else None
+    _feeders_sql = f"""
+    SELECT v.name
+    FROM edges e JOIN vertices v ON v.id = e.src
+    GROUP BY e.src, v.name
+    HAVING COUNT(*) = 1 AND MAX(e.dst) = '{_leader_id}'   -- one outgoing edge, to the leader
+    ORDER BY v.name
+    """
+    _feeders_sql_list = [r["name"] for r in spark.sql(_feeders_sql).collect()]
+
+    sql_answer(
+        mo.md(f"""
+    **(a) Spark SQL (recursive):** connected components ignore direction, so we add every edge
+    in both directions, find everything each station can reach, and label each station
+    with the smallest id it reaches (GraphFrames uses other label numbers, so we compare the
+    pieces, not the labels):
+
+    ```sql{_cc_sql}```
+    """),
+        table(_cc_sql_df),
+        mo.md(f"""
+    Rows that differ from `connectedComponents()`: **{rows_differ(_cc_sql_df, components_df)}**.
+
+    **(b)** PageRank has **no plain SQL version**: each iteration sums the scores arriving at
+    every station (a `GROUP BY`), and Spark does not allow aggregates in the recursive part of
+    `WITH RECURSIVE` (error `INVALID_RECURSIVE_REFERENCE`). So we use the GraphFrames result as
+    a view and do the rest in SQL:
+
+    ```sql{_rank_sql}```
+
+    Rows that differ from the DataFrame ranking: **{rows_differ(_rank_sql_df, pagerank_df)}**.
+
+    ```sql{_feeders_sql}```
+
+    → feeders **{_feeders_sql_list}** (DataFrame/Python version: {sorted(pagerank_feeders)}).
+    """),
+    )
     return
 
 
@@ -1371,8 +1894,9 @@ def _(mo):
     ## Block 4 (01:25 – 01:30): Interactive route finder and checklist
 
     Pick two stations: the cell below runs **BFS on the Spark graph** live (with the
-    `bfs_route` function from Question 15). Try Airport → Central, Central → Hilltop, and
-    Hilltop → Old Mill.
+    `bfs_route` function from Question 15) and the recursive **Spark SQL** version
+    (`sql_route`). Try Airport → Central, Central → Hilltop, and Hilltop → Old Mill.
+    When two routes have the same number of hops, the two may pick different ones.
     """)
     return
 
@@ -1387,12 +1911,17 @@ def _(mo):
 
 
 @app.cell
-def _(bfs_route, end_pick, g, mo, start_pick):
+def _(bfs_route, end_pick, g, mo, sql_route, start_pick):
     if start_pick.value == end_pick.value:
         _msg = "Pick two different stations."
     else:
         _route, _hops = bfs_route(g, start_pick.value, end_pick.value)
-        _msg = f"**{_route}**" + (f" · {_hops} hop(s)" if _hops else "")
+        _sql_r, _sql_hops = sql_route(start_pick.value, end_pick.value)
+        _msg = (
+            f"GraphFrames `bfs`: **{_route}**" + (f" · {_hops} hop(s)" if _hops else "")
+            + f"\n\nSpark SQL `WITH RECURSIVE`: **{_sql_r}**" + (f" · {_sql_hops} hop(s)" if _sql_hops else "")
+            + ("" if _hops == _sql_hops else "\n\n⚠️ different hop counts")
+        )
     mo.callout(mo.md(_msg), kind="info")
     return
 
