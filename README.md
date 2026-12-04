@@ -46,6 +46,7 @@ intelligence for actionable insight. See the full
 | [`slides`](./slides)                        | slides, lecture notes, and notebooks        |
 | [`syllabus`](./syllabus/2026-Fall/README.md)| 10-weeks session-by-session syllabus        | 
 | [`course_information`](./course_information)              | Course information, outline, grading, exams, ... |
+| [`DOWNLOADING_COURSE_FILES.md`](./course_information/DOWNLOADING_COURSE_FILES.md) | How to get the course files: web browser, one ZIP, or GitHub Desktop |
 | [`data`](./data)| Samples of data for analytics       |
 | [`instructor`](./course_information/instructor.md) | Mahmoud Parsian as Instructor |
 	
