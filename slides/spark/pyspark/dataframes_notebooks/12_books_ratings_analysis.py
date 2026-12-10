@@ -41,7 +41,7 @@ def _(Path, SparkSession):
         .config("spark.sql.shuffle.partitions", "8")
         .config("spark.sql.adaptive.enabled", "true")
         # Pulls the official DuckDB JDBC driver automatically from Maven Central
-        .config("spark.jars.packages", "org.duckdb:duckdb_jdbc:1.1.3")
+        .config("spark.jars.packages", "org.duckdb:duckdb_jdbc:2.0.0.0")  # DuckDB 2.0 driver
         .getOrCreate()
     )
 
