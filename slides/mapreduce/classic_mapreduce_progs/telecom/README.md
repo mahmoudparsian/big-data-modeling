@@ -17,11 +17,10 @@ FromPhoneNumber|ToPhoneNumber|CallStartTime|CallEndTime|STDFlag
 
 Now we have to write a MapReduce program to find out all phone 
 numbers who are making more than 60 mins of STD calls. Here 
-if STD Flag is 1 that means it was as STD Call. STD is call 
-is call which is made outside of your state or long distance 
-calls. By indentifying such subscribers, telcom company wants 
-to offer them STD (Long Distance) Pack which would efficient 
-for them instead spending more money without that package.
+if STD Flag is 1 that means it was as STD Call. STD is a call 
+which is made outside of your state or long distance 
+calls. By identifying such subscribers, the telcom company wants 
+to offer them the STD (Long Distance) Pack which would be more cost-efficient for their use case.
 
 ## Input Example
 

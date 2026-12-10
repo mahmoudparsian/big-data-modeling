@@ -21,5 +21,5 @@ consists of:
 * For your assignment, ignore the timestamp
 
 * For output, I will give you further instructions.
-For ouput, we do not want all pairs to be printed.
+For output, we do not want all pairs to be printed.
 Will give you instructions later on.
